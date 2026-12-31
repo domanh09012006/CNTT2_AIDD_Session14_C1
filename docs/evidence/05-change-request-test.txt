@@ -1,0 +1,30 @@
+
+> test
+> node --test
+
+▶ Shared pricing calculator for express laundry
+  ✔ calculates express surcharge after discount when applicable (2.7132ms)
+  ✔ returns 0 for empty, invalid weight, or unknown service (0.7087ms)
+✔ Shared pricing calculator for express laundry (7.6981ms)
+▶ Express laundry API and backward-compatible migration
+  ✔ creates express orders with +30% surcharge and same-day pickup (734.0559ms)
+  ✔ defaults express to false and keeps +2 days pickup for normal orders (478.1136ms)
+  ✔ rejects non-boolean express values with 400 (442.2304ms)
+  ✔ migrates legacy 10-column SQLite database without losing old orders or changing prices (487.905ms)
+✔ Express laundry API and backward-compatible migration (2144.7724ms)
+▶ Orders API and Bug #7 discount boundary
+  ✔ applies 10% discount for 5 kg wash_dry (Bug #7 reproduction) (665.7783ms)
+  ✔ applies 10% discount at exact 5 kg boundary for wash and wash_iron (489.5296ms)
+  ✔ does not apply discount below 5 kg (480.1676ms)
+  ✔ applies 10% discount above 5 kg (477.576ms)
+  ✔ validates invalid order inputs with 400 (425.7563ms)
+  ✔ supports filtering, status transitions, cancellation, and daily report (619.5683ms)
+✔ Orders API and Bug #7 discount boundary (3165.6967ms)
+ℹ tests 12
+ℹ suites 3
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3592.0061

@@ -1,0 +1,60 @@
+
+> test
+> node --test
+
+▶ Orders API and Bug #7 discount boundary
+  ✖ applies 10% discount for 5 kg wash_dry (Bug #7 reproduction) (629.6439ms)
+  ✖ applies 10% discount at exact 5 kg boundary for wash and wash_iron (432.243ms)
+  ✔ does not apply discount below 5 kg (449.788ms)
+  ✔ applies 10% discount above 5 kg (432.5095ms)
+  ✔ validates invalid order inputs with 400 (412.2777ms)
+  ✔ supports filtering, status transitions, cancellation, and daily report (501.4056ms)
+✖ Orders API and Bug #7 discount boundary (2863.6852ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 4
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3228.6098
+
+✖ failing tests:
+
+test at tests\orders.test.js:82:3
+✖ applies 10% discount for 5 kg wash_dry (Bug #7 reproduction) (629.6439ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  100000 !== 90000
+  
+      at TestContext.<anonymous> (file:///d:/Rikkei/AI%20Driven/SS14/BT1/laundry-shop/laundry-shop/tests/orders.test.js:92:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 100000,
+    expected: 90000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\orders.test.js:98:3
+✖ applies 10% discount at exact 5 kg boundary for wash and wash_iron (432.243ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  75000 !== 67500
+  
+      at TestContext.<anonymous> (file:///d:/Rikkei/AI%20Driven/SS14/BT1/laundry-shop/laundry-shop/tests/orders.test.js:108:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 75000,
+    expected: 67500,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

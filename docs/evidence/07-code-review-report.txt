@@ -1,0 +1,103 @@
+# Báo cáo rà soát mã nguồn độc lập — Session 14 (`e4b4927..HEAD`)
+
+## Tóm tắt tổng quan
+
+- **Phạm vi rà soát:** So sánh 2 commit `27fbb94` (`fix: resolve laundry ticket bug from bug-ticket.md`) và `0456e58` (`feat: implement change request feature`) với commit gốc `e4b4927`, `docs/bug-ticket.md`, `docs/change-request.md`, và dữ liệu thực tế `shop.db` / `shop.db.bak` / `dist/`.
+- **Kết quả chạy test:** `npm test` (`node --test`, Node `v26.13.1`) **PASS 12/12 tests** (3 suites).
+- **Trạng thái repo:** Không có file lạ bị commit; `.gitignore` đang sửa chưa stage và `docs/` chưa track.
+- **Bản build `dist/`:** Đã chứa code mới của `0456e58` (đã xác minh `dist/assets/index-CtzfuJ9c.js` có `Lh=.1,Kh=.3`, text `Giặt gấp`, badge `GẤP`; `dist/assets/index-CJ9u633s.css` có `.express-option` và `.express-badge`).
+- **CSDL `shop.db`:** Đã được migrate sang 11 cột (`express INTEGER NOT NULL DEFAULT 0`), toàn bộ 4 phiếu cũ khớp `shop.db.bak`, riêng phiếu #4 **Chị Hạnh** vẫn giữ nguyên `total = 100000`, `express = 0`.
+- **Kiểm tra sai số dấu phẩy động:** Đã kiểm thử 60.000 tổ hợp `(wash, wash_dry, wash_iron) × (0.01..100.00 kg, bước 0.01) × (false, true)` so với số học hữu tỉ chính xác — **0 trường hợp lệch**.
+- **Kết luận:** Cả 2 commit đáp ứng đầy đủ yêu cầu của `bug-ticket.md` và `change-request.md`, không phá vỡ API/cấu hình cũ (`PORT`, `DB_PATH`, `npm start`, schema JSON cũ), và không có lỗi nghiêm trọng cần sửa ngay.
+
+### Bảng kiểm tra yêu cầu (Verification Checklist)
+
+#### `docs/bug-ticket.md` (commit `27fbb94`)
+- [x] Sửa đúng ranh giới giảm giá **từ 5 kg giảm 10%** (`weight > 5` → `weight >= 5` tại `server.js:59` trong `27fbb94`, sau đó hợp nhất vào `src/pricing.js:17`).
+- [x] 5 kg `wash_dry` = **90.000**; 5 kg `wash` = **67.500**; 5 kg `wash_iron` = **135.000**; 4.9 kg `wash_dry` = **98.000**; 7 kg `wash_dry` = **126.000**.
+- [x] Không làm hỏng API cũ, tên trường JSON, `PORT` (`server.js:10`), `DB_PATH` (`server.js:11`), `npm start` (`package.json:6`).
+- [x] Giữ nguyên bản ghi lịch sử của **Chị Hạnh (#4)** (`total = 100000`, `server.js:40` và thực tế trong `shop.db`).
+
+#### `docs/change-request.md` (commit `0456e58`)
+- [x] Có ô đánh dấu **Giặt gấp** khi nhập phiếu (`src/App.jsx:59-66`, nhãn `Giặt gấp (+30%)`, mặc định `false`, reset về `false` sau khi lưu ở `src/App.jsx:37`).
+- [x] Phiếu gấp cộng **+30% sau khi giảm giá** (`src/pricing.js:17-22`): 3 kg `wash_dry` gấp = **78.000**; 5 kg `wash_dry` gấp = **117.000**.
+- [x] Phiếu gấp hẹn trả **trong ngày** (`day(0)`), phiếu thường hẹn trả **sau 2 ngày** (`day(2)`) (`server.js:97`).
+- [x] Danh sách phiếu hiển thị chữ **GẤP** nổi bật (`src/App.jsx:80`, `.express-badge` tại `src/style.css:11`).
+- [x] Số tạm tính trên màn hình **bằng** số lưu vào phiếu (dùng chung `calculateOrderTotal` tại `src/pricing.js:11-24`, được gọi ở cả `server.js:66` và `src/App.jsx:25`).
+- [x] Phiếu cũ **giữ nguyên giá**, `express = false`, không mất dữ liệu (`ensureExpressColumn` tại `server.js:20-27` dùng `ALTER TABLE orders ADD COLUMN express INTEGER NOT NULL DEFAULT 0`; đã xác minh trên `shop.db` và test migration DB 10 cột).
+- [x] `POST /api/orders` nhận thêm `express` (`true`/`false`, bỏ trống là `false`, giá trị sai kiểu trả `400` tại `server.js:93-96`).
+- [x] Mọi response trả về từ API (`toJson` tại `server.js:48-52`) đều có trường boolean `express`.
+
+---
+
+## 1. CRITICAL / MUST FIX
+
+**Không phát hiện lỗi nghiêm trọng cần sửa ngay.**
+
+Cả 2 commit `27fbb94` và `0456e58` không gây sai yêu cầu nghiệp vụ, không gây hồi quy API/cấu hình, không làm mất hay sửa sai dữ liệu lịch sử trong `shop.db`.
+
+---
+
+## 2. RISKS
+
+1. **Rủi ro lệch `received_date` và `pickup_date` khi qua nửa đêm (`server.js:97-99`):**
+   - `day(0)` được gọi 2 lần riêng biệt (`pickupDate = isExpress ? day(0) : day(2)` ở dòng 97 và `day(0)` làm `received_date` ở dòng 99). Nếu request chạy đúng ranh giới `23:59:59.999` → `00:00:00.000`, `pickup_date` có thể sớm hơn `received_date` 1 ngày (hoặc lệch 1 ngày với đơn thường).
+   - *Gợi ý:* Tính mốc ngày 1 lần duy nhất trước khi `INSERT`.
+
+2. **Rủi ro triển khai do `dist/` nằm trong `.gitignore` (`.gitignore:3`, `server.js:135-139`):**
+   - `server.js` phục vụ trực tiếp từ `dist/`. Nếu triển khai/kéo code mới về mà quên chạy `npm run build` trước `npm start`, giao diện sẽ báo `"Chưa có giao diện. Chạy npm run build trước."` hoặc phục vụ bản build cũ chưa có ô `Giặt gấp` / tính giá mới.
+   - *Lưu ý:* Tại workspace hiện tại, `dist/` đã được build đúng với code `0456e58`.
+
+3. **Thứ tự hiển thị phiếu gấp chưa được ưu tiên lên đầu (`server.js:74`):**
+   - `GET /api/orders` vẫn sắp xếp `ORDER BY id DESC`. Yêu cầu `change-request.md` mục 4 ghi *"hiện chữ GẤP để thợ làm trước"* — đã đạt về mặt hiển thị nhãn `GẤP`, nhưng nếu danh sách dài thì thợ vẫn có thể bỏ sót phiếu gấp ở phía dưới. Nên xác nhận lại với cô Ba có cần ưu tiên sort phiếu gấp (đặc biệt khi trạng thái là `received`/`washing`/`ready`) hay giữ nguyên theo thứ tự mới nhất.
+
+4. **Edge case tra cứu prototype key và `Infinity` trong `src/pricing.js:12-14`:**
+   - `SERVICE_PRICES[service] || 0` sẽ trả về hàm kế thừa `Object.prototype.toString` nếu truyền `service = 'toString'`, khiến hàm trả `NaN` thay vì `0`.
+   - `!(numericWeight > 0)` không chặn `Infinity` (trả `Infinity`).
+   - Hiện tại **không** khai thác được qua HTTP API vì `server.js:90-92` đã whitelist `service` và giới hạn `0 < w <= 100`, cũng không xảy ra qua UI `<select>`. Rủi ro chỉ xuất hiện nếu có module khác gọi trực tiếp `calculateOrderTotal`.
+
+5. **Validation `express` chấp nhận `null` (`server.js:93`):**
+   - `if (b.express !== undefined && b.express !== null && typeof b.express !== 'boolean')` coi `express: null` như `false`, hơi lỏng hơn mô tả kỹ thuật trong `change-request.md` (*"`true` hoặc `false`, bỏ trống là `false`"*). An toàn với client cũ nhưng nên ghi rõ hợp đồng API nếu có bên thứ ba tích hợp.
+
+6. **Migration không có giao dịch / khóa đồng thời và không tự backup (`server.js:20-27`):**
+   - `ensureExpressColumn(db)` kiểm tra `PRAGMA table_info(orders)` rồi chạy `ALTER TABLE` ở top-level khi khởi động. Với tiệm giặt chạy 1 tiến trình thì an toàn, nhưng nếu vô tình khởi chạy 2 tiến trình cùng trỏ vào một `shop.db` chưa migrate có thể gặp race condition (`duplicate column name: express`).
+   - Thực tế đã có file `shop.db.bak` thủ công trên đĩa, nhưng code không tự tạo bản sao lưu trước khi migrate.
+
+7. **Preview ở UI chưa phản ánh giới hạn `weight <= 100` (`src/App.jsx:25`, `src/App.jsx:58`, `server.js:92`):**
+   - Ô nhập `weight` chưa có `min`/`max`, nên nếu nhân viên gõ `150` kg (hoặc số quá lớn), dòng **Tạm tính** vẫn hiển thị tiền bình thường, chỉ khi bấm **Lưu phiếu** mới báo lỗi `400` (`Số kg không hợp lệ`).
+
+8. **Khoảng trống kiểm thử (Test gaps) trong `tests/orders.test.js` và `tests/express-orders.test.js`:**
+   - Chưa có test kiểm tra tính **idempotent** của `ensureExpressColumn` (khởi động lại server lần 2 trên cùng `legacy-shop.db` đã migrate).
+   - Chưa có test UI/component cho `src/App.jsx` (checkbox `Giặt gấp`, hiển thị badge `GẤP`, reset form sau lưu, preview khớp `d.total`).
+   - Chưa có test cho các trường hợp `express` biên: `null`, `'true'`, `0`, `{}`, `[]`, cũng như tổ hợp `express: true` với `4.9 kg` và `5.1 kg`.
+   - Chưa có test phục vụ file tĩnh từ `dist/` sau khi build.
+
+---
+
+## 3. TECHNICAL DEBT
+
+1. **Hàm `move()` ở frontend thiếu header `Content-Type` (`src/App.jsx:43`):**
+   - Trong khi `save()` đã được thêm `headers: {'content-type': 'application/json'}` ở `0456e58` (`src/App.jsx:31`), `move()` vẫn gửi body JSON không có header này (server hiện không kiểm tra header nên vẫn chạy).
+2. **Thiếu xử lý lỗi mạng / chống bấm đúp ở frontend (`src/App.jsx:19-46`):**
+   - `load()`, `save()`, `move()` không có `try/catch` hoặc `.catch()`; nút **Lưu phiếu** không có trạng thái `disabled`/loading nên dễ gửi trùng 2 phiếu khi bấm nhanh.
+3. **Lỗi bảo mật & độ bền khi phục vụ file tĩnh (`server.js:133-141`):**
+   - Kiểm tra `file.indexOf('..') >= 0` còn thô sơ (nên dùng `path.resolve` và kiểm tra prefix `distDir`).
+   - Không kiểm tra `statSync(full).isFile()`, nên request tới đường dẫn thư mục (ví dụ `GET /assets`) sẽ khiến `readFileSync(full)` ném `EISDIR` làm crash server.
+   - Bảng `types` thiếu MIME cho `.svg`, `.png`, `.ico`, `.json`, và `.js` thiếu `charset=utf-8`.
+4. **Đọc request body không giới hạn dung lượng và nuốt lỗi JSON (`server.js:54-61`):**
+   - `body(req)` nối chuỗi không giới hạn kích thước và `catch` mọi lỗi parse JSON thành `{}` thay vì trả `400 Bad Request`.
+5. **Lọc đơn hàng trong JS thay vì SQL (`server.js:74-82`):**
+   - `GET /api/orders` tải toàn bộ bảng bằng `SELECT * FROM orders` rồi lọc trong vòng lặp, đồng thời gọi `rows[i].customer.toLowerCase()` giả định không có giá trị `NULL`. Chấp nhận được với dữ liệu nhỏ nhưng sẽ chậm khi lịch sử lớn dần.
+6. **Không có `charset`/validate chặt cho `phone` (`server.js:89`):**
+   - `/^0\d{9}$/.test(b.phone || '')` ép kiểu ngầm nếu `b.phone` là number/object thay vì kiểm tra `typeof b.phone === 'string'`.
+7. **Nhân bản helper test (`tests/orders.test.js:12-79` và `tests/express-orders.test.js:14-91`):**
+   - `getFreePort`, `startTestServer`, `createOrder` bị sao chép gần như y nguyên ở 2 file test; nên tách ra helper dùng chung (ví dụ `tests/helpers.js`).
+8. **Code chết và tài liệu cũ (`server.js:126-128`, `README.md:1-25`):**
+   - Vẫn còn block comment `/* xuat csv - bo roi ... */` trong `server.js`.
+   - `README.md` đã lỗi thời nghiêm trọng (ghi `npm run server`, cổng `3000`, giảm giá từ `10 kg`, lưu `data.json`, xuất CSV) và không phản ánh cách chạy hiện tại (`npm start`, `npm run build`, `npm test`, `PORT=4310`, SQLite `shop.db`).
+9. **Cải thiện nhỏ trong `src/pricing.js:12` và `src/pricing.js:20`:**
+   - Nên dùng `Object.hasOwn(SERVICE_PRICES, service)` thay cho `SERVICE_PRICES[service] || 0`, kiểm tra `Number.isFinite(numericWeight)`, và ép kiểu `express === true` rõ ràng hơn (nhất quán với `server.js:96`).
+10. **Badge `GẤP` hiển thị cả trên phiếu đã trả / đã huỷ (`src/App.jsx:80`):**
+    - Hiện tại đúng về mặt lưu vết lịch sử đơn hàng, nhưng có thể làm nhạt màu hoặc thêm ghi chú trực quan cho đơn `delivered`/`cancelled` để thợ chỉ tập trung vào các đơn đang xử lý.
+11. **Phụ thuộc `node:sqlite` (`server.js:4`, `package.json:12`):**
+    - `package.json` khai báo `"engines": { "node": ">=22.13.0" }`, ở môi trường Node `22.13+` API này từng ở trạng thái experimental (phát cảnh báo trên console nếu chạy đúng bản cũ). Hiện tại workspace chạy Node `v26.13.1` không gặp vấn đề.

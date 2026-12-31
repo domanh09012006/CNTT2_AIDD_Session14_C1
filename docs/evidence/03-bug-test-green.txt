@@ -1,0 +1,20 @@
+
+> test
+> node --test
+
+▶ Orders API and Bug #7 discount boundary
+  ✔ applies 10% discount for 5 kg wash_dry (Bug #7 reproduction) (632.6221ms)
+  ✔ applies 10% discount at exact 5 kg boundary for wash and wash_iron (488.7439ms)
+  ✔ does not apply discount below 5 kg (459.8533ms)
+  ✔ applies 10% discount above 5 kg (436.7827ms)
+  ✔ validates invalid order inputs with 400 (393.2159ms)
+  ✔ supports filtering, status transitions, cancellation, and daily report (523.6406ms)
+✔ Orders API and Bug #7 discount boundary (2940.6514ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3311.2084
